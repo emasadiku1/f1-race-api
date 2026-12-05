@@ -15,6 +15,7 @@ htmlcov/
 # Data (large raw files stay out of Git; keep a small sample in data/sample/)
 data/raw/*
 !data/raw/.gitkeep
+data/processed/
 
 # Trained models (rebuilt by the training script / Slurm job)
 models/*
