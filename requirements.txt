@@ -1,0 +1,21 @@
+# Core (pin exact versions once everything runs, e.g. with `pip freeze`)
+pandas
+numpy
+scikit-learn
+joblib
+
+# API
+fastapi
+uvicorn
+httpx
+pydantic
+
+# Services
+redis
+pika
+
+# Quality
+pytest
+pytest-cov
+pytest-mock
+ruff
