@@ -33,6 +33,16 @@ def train_model(train_df: pd.DataFrame, n_estimators: int = 200, n_jobs: int = -
     return model.fit(train_df[FEATURES], train_df[TARGET])
 
 
+def latest_constructor_form(df: pd.DataFrame) -> dict[int, float]:
+    """Podium rate of each constructor in its most recent season in the data.
+
+    The API uses this as `c_form` for a new race (form of the last completed season).
+    """
+    latest_year = df.groupby("constructorId")["year"].transform("max")
+    latest = df[df["year"] == latest_year]
+    return {int(k): round(float(v), 4) for k, v in latest.groupby("constructorId")[TARGET].mean().items()}
+
+
 def evaluate(model, test_df: pd.DataFrame) -> dict:
     """Metrics for an imbalanced problem: precision, recall, ROC-AUC (not just accuracy)."""
     X, y = test_df[FEATURES], test_df[TARGET]
@@ -74,7 +84,12 @@ def main() -> None:
     metrics = evaluate(model, test_df)
 
     args.model_dir.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": model, "features": FEATURES}, args.model_dir / "podium_model.joblib")
+    artifact = {
+        "model": model,
+        "features": FEATURES,
+        "constructor_form": latest_constructor_form(pd.concat([train_df, test_df])),
+    }
+    joblib.dump(artifact, args.model_dir / "podium_model.joblib")
     (args.model_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
 
     for key, value in metrics.items():
