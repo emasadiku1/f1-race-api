@@ -41,13 +41,6 @@ Formula 1 World Championship (Ergast data, Kaggle), 1950-2026.
 Download it from Kaggle and place the CSV files in `data/raw/`.
 _(https://www.kaggle.com/datasets/jtrotman/formula-1-race-data)_
 
-## Getting started
-```bash
-python -m venv venv
-# Windows: .\venv\Scripts\activate    macOS/Linux: source venv/bin/activate
-pip install -r requirements.txt
-```
-_(Docker and Compose instructions will be added as the project grows.)_
 
 ## Git workflow
 - `main`: stable, working version
