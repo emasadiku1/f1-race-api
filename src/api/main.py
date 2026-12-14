@@ -6,13 +6,17 @@ Interactive docs: http://127.0.0.1:8000/docs
 """
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import joblib
 import pandas as pd
+import pika
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+
+from src.messaging import publish_message
 
 logger = logging.getLogger("f1-api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -57,6 +61,11 @@ class PredictResponse(BaseModel):
     constructor_form: float
 
 
+class JobResponse(BaseModel):
+    job_id: str
+    status: str
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "model_loaded": state["artifact"] is not None}
@@ -83,3 +92,25 @@ def predict_podium(req: PredictRequest) -> PredictResponse:
         podium_predicted=probability >= THRESHOLD,
         constructor_form=form,
     )
+
+
+@app.post("/jobs", response_model=JobResponse, status_code=202)
+def create_job(req: PredictRequest) -> JobResponse:
+    """Queue a prediction job. The API answers immediately; a worker processes the job."""
+    artifact = state["artifact"]
+    if artifact is None:
+        raise HTTPException(status_code=503, detail="Model not loaded")
+    if req.constructor_id not in artifact["constructor_form"]:
+        raise HTTPException(status_code=404, detail=f"Unknown constructor_id {req.constructor_id}")
+
+    qpos = req.qualifying_position if req.qualifying_position is not None else req.grid
+    job_id = uuid.uuid4().hex
+    message = {"job_id": job_id, "constructor_id": req.constructor_id, "grid": req.grid, "qpos": qpos}
+    try:
+        publish_message(message)
+    except (pika.exceptions.AMQPError, OSError):
+        logger.exception("Could not publish job %s", job_id)
+        raise HTTPException(status_code=503, detail="Queue unavailable")
+
+    logger.info("job queued id=%s constructor=%s grid=%s qpos=%s", job_id, req.constructor_id, req.grid, qpos)
+    return JobResponse(job_id=job_id, status="queued")
