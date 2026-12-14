@@ -21,6 +21,26 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: f1-api:0.1               # same image as the API, different start command
+    command: ["python", "-m", "src.worker.worker"]
+    volumes:
+      - ./models:/app/models
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+    healthcheck:
+      test: [ "NONE" ]                # the worker has no web server for the image's healthcheck
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     healthcheck:
