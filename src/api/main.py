@@ -11,18 +11,21 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import joblib
-import pandas as pd
 import pika
-from fastapi import FastAPI, HTTPException
+import redis
+from fastapi import FastAPI, HTTPException, Response
+from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 
 from src.messaging import publish_message
+from src.ml.predict import UnknownConstructorError
+from src.ml.predict import predict_podium as run_model
+from src.store import get_cached_prediction, get_redis, load_job, save_job
 
 logger = logging.getLogger("f1-api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/podium_model.joblib"))
-THRESHOLD = 0.5
 
 state: dict = {"artifact": None}
 
@@ -64,6 +67,15 @@ class PredictResponse(BaseModel):
 class JobResponse(BaseModel):
     job_id: str
     status: str
+    cached: bool = False
+
+
+class JobStatus(BaseModel):
+    job_id: str
+    status: str                      # queued, done or failed
+    cached: bool = False
+    result: PredictResponse | None = None
+    error: str | None = None
 
 
 @app.get("/health")
@@ -77,26 +89,20 @@ def predict_podium(req: PredictRequest) -> PredictResponse:
     if artifact is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
 
-    form = artifact["constructor_form"].get(req.constructor_id)
-    if form is None:
-        raise HTTPException(status_code=404, detail=f"Unknown constructor_id {req.constructor_id}")
-
     qpos = req.qualifying_position if req.qualifying_position is not None else req.grid
-    row = pd.DataFrame([{"grid": req.grid, "qpos": qpos, "c_form": form}])[artifact["features"]]
-    probability = float(artifact["model"].predict_proba(row)[0, 1])
+    try:
+        result = run_model(artifact, req.constructor_id, req.grid, qpos)
+    except UnknownConstructorError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
     logger.info("predict constructor=%s grid=%s qpos=%s -> p=%.3f",
-                req.constructor_id, req.grid, qpos, probability)
-    return PredictResponse(
-        podium_probability=round(probability, 4),
-        podium_predicted=probability >= THRESHOLD,
-        constructor_form=form,
-    )
+                req.constructor_id, req.grid, qpos, result["podium_probability"])
+    return PredictResponse(**result)
 
 
 @app.post("/jobs", response_model=JobResponse, status_code=202)
-def create_job(req: PredictRequest) -> JobResponse:
-    """Queue a prediction job. The API answers immediately; a worker processes the job."""
+def create_job(req: PredictRequest, response: Response) -> JobResponse:
+    """Queue a prediction job. Identical requests are answered from the Redis cache."""
     artifact = state["artifact"]
     if artifact is None:
         raise HTTPException(status_code=503, detail="Model not loaded")
@@ -105,6 +111,21 @@ def create_job(req: PredictRequest) -> JobResponse:
 
     qpos = req.qualifying_position if req.qualifying_position is not None else req.grid
     job_id = uuid.uuid4().hex
+    try:
+        client = get_redis()
+        cached = get_cached_prediction(client, req.constructor_id, req.grid, qpos)
+        if cached is not None:  # fast path: no queue, no worker
+            save_job(client, job_id, {"status": "done", "cached": True, "result": cached})
+            response.status_code = 200
+            logger.info("job answered from cache id=%s constructor=%s grid=%s qpos=%s",
+                        job_id, req.constructor_id, req.grid, qpos)
+            return JobResponse(job_id=job_id, status="done", cached=True)
+        # Save "queued" BEFORE publishing, so the worker's result can never be overwritten
+        save_job(client, job_id, {"status": "queued"})
+    except redis.exceptions.RedisError:
+        logger.exception("Redis unavailable while creating job %s", job_id)
+        raise HTTPException(status_code=503, detail="Result store unavailable")
+
     message = {"job_id": job_id, "constructor_id": req.constructor_id, "grid": req.grid, "qpos": qpos}
     try:
         publish_message(message)
@@ -114,3 +135,16 @@ def create_job(req: PredictRequest) -> JobResponse:
 
     logger.info("job queued id=%s constructor=%s grid=%s qpos=%s", job_id, req.constructor_id, req.grid, qpos)
     return JobResponse(job_id=job_id, status="queued")
+
+
+@app.get("/jobs/{job_id}", response_model=JobStatus)
+def get_job(job_id: str = PathParam(pattern=r"^[0-9a-f]{32}$")) -> JobStatus:
+    """Status and result of a job (queued, done or failed)."""
+    try:
+        record = load_job(get_redis(), job_id)
+    except redis.exceptions.RedisError:
+        logger.exception("Redis unavailable while reading job %s", job_id)
+        raise HTTPException(status_code=503, detail="Result store unavailable")
+    if record is None:
+        raise HTTPException(status_code=404, detail="Job not found (unknown or expired)")
+    return JobStatus(job_id=job_id, **record)
