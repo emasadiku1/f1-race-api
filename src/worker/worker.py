@@ -3,6 +3,7 @@
 Run (from the project root):
     python -m src.worker.worker
 """
+
 import json
 import logging
 import os
@@ -40,8 +41,14 @@ def process_job(job: dict, artifact: dict, client) -> None:
         return
     set_cached_prediction(client, job["constructor_id"], job["grid"], job["qpos"], result)
     save_job(client, job["job_id"], {"status": "done", "cached": False, "result": result})
-    logger.info("Job %s done: constructor=%s grid=%s qpos=%s -> p=%.3f",
-                job["job_id"], job["constructor_id"], job["grid"], job["qpos"], result["podium_probability"])
+    logger.info(
+        "Job %s done: constructor=%s grid=%s qpos=%s -> p=%.3f",
+        job["job_id"],
+        job["constructor_id"],
+        job["grid"],
+        job["qpos"],
+        result["podium_probability"],
+    )
 
 
 def make_callback(artifact: dict, client):
@@ -63,6 +70,7 @@ def make_callback(artifact: dict, client):
             channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
             return
         channel.basic_ack(delivery_tag=method.delivery_tag)  # confirm only after the result is stored
+
     return on_message
 
 

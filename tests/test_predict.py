@@ -1,5 +1,6 @@
 import pytest
-from src.ml.predict import predict_podium, UnknownConstructorError
+
+from src.ml.predict import UnknownConstructorError, predict_podium
 
 
 def test_predict_returns_expected_keys(artifact):

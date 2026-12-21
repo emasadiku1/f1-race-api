@@ -4,6 +4,7 @@ Usage (from the project root, after running data_prep):
     python -m src.ml.train
     python -m src.ml.train --train-csv data/sample/sample.csv --test-csv data/sample/sample.csv
 """
+
 import argparse
 import json
 import logging
@@ -24,9 +25,9 @@ RANDOM_STATE = 42
 def train_model(train_df: pd.DataFrame, n_estimators: int = 200, n_jobs: int = -1) -> RandomForestClassifier:
     model = RandomForestClassifier(
         n_estimators=n_estimators,
-        max_depth=5,               # shallow: small model file, less overfitting
+        max_depth=5,  # shallow: small model file, less overfitting
         min_samples_leaf=20,
-        class_weight="balanced",   # podiums are only ~14% of rows
+        class_weight="balanced",  # podiums are only ~14% of rows
         random_state=RANDOM_STATE,
         n_jobs=n_jobs,
     )

@@ -32,9 +32,7 @@ def test_create_job_queued(client):
     body = r.json()
     assert body["status"] == "queued" and body["cached"] is False
     # the message reached the queue, with qpos defaulting to grid
-    assert client.published == [
-        {"job_id": body["job_id"], "constructor_id": 1, "grid": 3, "qpos": 3}
-    ]
+    assert client.published == [{"job_id": body["job_id"], "constructor_id": 1, "grid": 3, "qpos": 3}]
     assert client.saved[body["job_id"]] == {"status": "queued"}
 
 
@@ -64,6 +62,7 @@ def test_create_job_model_not_loaded_503(client):
 def test_create_job_redis_down_503(client, monkeypatch):
     def boom():
         raise redis.exceptions.ConnectionError("down")
+
     monkeypatch.setattr(main, "get_redis", boom)
     assert client.post("/jobs", json=PAYLOAD).status_code == 503
 
@@ -71,6 +70,7 @@ def test_create_job_redis_down_503(client, monkeypatch):
 def test_create_job_queue_down_503(client, monkeypatch):
     def boom(_):
         raise pika.exceptions.AMQPConnectionError("down")
+
     monkeypatch.setattr(main, "publish_message", boom)
     assert client.post("/jobs", json=PAYLOAD).status_code == 503
 

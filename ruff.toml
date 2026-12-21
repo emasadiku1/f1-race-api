@@ -1,0 +1,6 @@
+# Ruff settings: fixed rule set so local runs and CI always agree
+line-length = 110
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I"]   # pycodestyle errors, pyflakes, import sorting

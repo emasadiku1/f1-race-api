@@ -4,6 +4,7 @@ import pytest
 
 class FakeModel:
     """Stands in for the trained model: always returns a fixed probability."""
+
     def __init__(self, p=0.8):
         self.p = p
 
