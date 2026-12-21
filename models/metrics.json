@@ -1,0 +1,12 @@
+{
+  "n_train_features": 3,
+  "n_test_rows": 2690,
+  "podium_rate_test": 0.1506,
+  "accuracy": 0.823,
+  "precision": 0.457,
+  "recall": 0.9309,
+  "roc_auc": 0.9373,
+  "baseline_grid_top3_precision": 0.6683,
+  "baseline_grid_top3_recall": 0.6667,
+  "baseline_grid_roc_auc": 0.914
+}

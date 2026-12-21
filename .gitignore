@@ -20,6 +20,7 @@ data/processed/
 # Trained models (rebuilt by the training script / Slurm job)
 models/*
 !models/.gitkeep
+!models/metrics.json
 
 # Slurm logs
 *.log
