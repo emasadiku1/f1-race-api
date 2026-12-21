@@ -1,11 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
+
 from src.api.main import app, state
 
 
 @pytest.fixture
 def client(artifact):
-    state["artifact"] = artifact   # no lifespan, no real model file
+    state["artifact"] = artifact  # no lifespan, no real model file
     yield TestClient(app)
     state["artifact"] = None
 

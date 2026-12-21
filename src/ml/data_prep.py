@@ -4,6 +4,7 @@ Usage (from the project root):
     python -m src.ml.data_prep
     python -m src.ml.data_prep --raw-dir data/raw --out-dir data/processed
 """
+
 import argparse
 import logging
 from pathlib import Path
@@ -12,12 +13,12 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
-MIN_YEAR = 2003        # qualifying data is complete from here on
+MIN_YEAR = 2003  # qualifying data is complete from here on
 TEST_FROM_YEAR = 2021  # time-based split: train < 2021, test >= 2021
 FEATURES = ["grid", "qpos", "c_form"]  # model inputs
 ID_COLUMNS = ["constructorId", "driverId", "circuitId"]  # kept for lookups, not model inputs
 TARGET = "podium"
-SAMPLE_SIZE = 600      # small file committed to Git for tests and CI
+SAMPLE_SIZE = 600  # small file committed to Git for tests and CI
 
 
 def load_raw(raw_dir: Path) -> dict[str, pd.DataFrame]:
@@ -36,9 +37,7 @@ def constructor_form(results: pd.DataFrame, races: pd.DataFrame) -> pd.DataFrame
 
     Computed on the full history, so 2003 rows can still use 2002 form.
     """
-    full = results[["raceId", "constructorId", "positionOrder"]].merge(
-        races[["raceId", "year"]], on="raceId"
-    )
+    full = results[["raceId", "constructorId", "positionOrder"]].merge(races[["raceId", "year"]], on="raceId")
     full["podium"] = (full["positionOrder"] <= 3).astype(float)
     form = full.groupby(["year", "constructorId"], as_index=False)["podium"].mean()
     form = form.rename(columns={"podium": "c_form"})
@@ -58,7 +57,7 @@ def build_table(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     df = df.merge(constructor_form(results, races), on=["year", "constructorId"], how="left")
 
     df = df[df["year"] >= MIN_YEAR]
-    df = df[df["grid"] > 0]                 # drop pit-lane starts (grid = 0)
+    df = df[df["grid"] > 0]  # drop pit-lane starts (grid = 0)
     df["qpos"] = df["qpos"].fillna(df["grid"])
     df["c_form"] = df["c_form"].fillna(0.0)  # constructor with no previous season
     df[TARGET] = (df["positionOrder"] <= 3).astype(int)
@@ -77,8 +76,7 @@ def make_sample(df: pd.DataFrame, n: int = SAMPLE_SIZE, seed: int = 42) -> pd.Da
     """Small sample that keeps the podium ratio, for tests and CI."""
     frac = n / len(df)
     parts = [
-        df[df[TARGET] == label].sample(frac=frac, random_state=seed)
-        for label in sorted(df[TARGET].unique())
+        df[df[TARGET] == label].sample(frac=frac, random_state=seed) for label in sorted(df[TARGET].unique())
     ]
     return pd.concat(parts).sample(frac=1, random_state=seed).reset_index(drop=True)
 
@@ -103,8 +101,9 @@ def main() -> None:
     sample.to_csv(args.sample_dir / "sample.csv", index=False)
 
     logger.info("Total rows: %d (podium rate %.3f)", len(df), df[TARGET].mean())
-    logger.info("Train: %d rows (<%d) | Test: %d rows (>=%d)",
-                len(train), TEST_FROM_YEAR, len(test), TEST_FROM_YEAR)
+    logger.info(
+        "Train: %d rows (<%d) | Test: %d rows (>=%d)", len(train), TEST_FROM_YEAR, len(test), TEST_FROM_YEAR
+    )
     logger.info("Sample: %d rows -> %s", len(sample), args.sample_dir / "sample.csv")
 
 

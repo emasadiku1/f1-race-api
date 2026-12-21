@@ -4,6 +4,7 @@ Run (from the project root):
     python -m uvicorn src.api.main:app --reload
 Interactive docs: http://127.0.0.1:8000/docs
 """
+
 import logging
 import os
 import uuid
@@ -72,7 +73,7 @@ class JobResponse(BaseModel):
 
 class JobStatus(BaseModel):
     job_id: str
-    status: str                      # queued, done or failed
+    status: str  # queued, done or failed
     cached: bool = False
     result: PredictResponse | None = None
     error: str | None = None
@@ -95,8 +96,13 @@ def predict_podium(req: PredictRequest) -> PredictResponse:
     except UnknownConstructorError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
-    logger.info("predict constructor=%s grid=%s qpos=%s -> p=%.3f",
-                req.constructor_id, req.grid, qpos, result["podium_probability"])
+    logger.info(
+        "predict constructor=%s grid=%s qpos=%s -> p=%.3f",
+        req.constructor_id,
+        req.grid,
+        qpos,
+        result["podium_probability"],
+    )
     return PredictResponse(**result)
 
 
@@ -117,8 +123,13 @@ def create_job(req: PredictRequest, response: Response) -> JobResponse:
         if cached is not None:  # fast path: no queue, no worker
             save_job(client, job_id, {"status": "done", "cached": True, "result": cached})
             response.status_code = 200
-            logger.info("job answered from cache id=%s constructor=%s grid=%s qpos=%s",
-                        job_id, req.constructor_id, req.grid, qpos)
+            logger.info(
+                "job answered from cache id=%s constructor=%s grid=%s qpos=%s",
+                job_id,
+                req.constructor_id,
+                req.grid,
+                qpos,
+            )
             return JobResponse(job_id=job_id, status="done", cached=True)
         # Save "queued" BEFORE publishing, so the worker's result can never be overwritten
         save_job(client, job_id, {"status": "queued"})

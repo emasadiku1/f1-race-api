@@ -1,4 +1,5 @@
 """Shared RabbitMQ settings and helpers for the API and the worker."""
+
 import json
 import os
 

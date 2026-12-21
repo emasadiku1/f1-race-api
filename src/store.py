@@ -4,14 +4,15 @@ Keys:
     job:<job_id>                      status and result of one job
     pred:<constructor>:<grid>:<qpos>  cached prediction for identical inputs
 """
+
 import json
 import os
 from functools import lru_cache
 
 import redis
 
-JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "3600"))        # job records expire after 1 hour
-CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "86400"))   # cached predictions after 24 hours
+JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "3600"))  # job records expire after 1 hour
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "86400"))  # cached predictions after 24 hours
 
 
 @lru_cache(maxsize=1)
@@ -48,5 +49,7 @@ def get_cached_prediction(client: redis.Redis, constructor_id: int, grid: int, q
     return json.loads(raw) if raw is not None else None
 
 
-def set_cached_prediction(client: redis.Redis, constructor_id: int, grid: int, qpos: int, result: dict) -> None:
+def set_cached_prediction(
+    client: redis.Redis, constructor_id: int, grid: int, qpos: int, result: dict
+) -> None:
     client.set(cache_key(constructor_id, grid, qpos), json.dumps(result), ex=CACHE_TTL_SECONDS)

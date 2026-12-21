@@ -1,4 +1,5 @@
 """Model inference, shared by the API and the worker."""
+
 import pandas as pd
 
 THRESHOLD = 0.5
