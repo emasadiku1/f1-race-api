@@ -27,7 +27,7 @@ f1-race-api/
 ├── data/
 │   ├── raw/        # full Kaggle files (NOT in Git)
 │   └── sample/     # small sample for tests and CI
-├── models/         # trained models (NOT in Git)
+├── models/         # serving model (~960 KB) and metrics
 ├── docker/         # Dockerfiles
 ├── slurm/          # Slurm job scripts
 ├── scripts/        # helper scripts
@@ -48,9 +48,12 @@ _(https://www.kaggle.com/datasets/jtrotman/formula-1-race-data)_
 - `feature/*`: one branch per step, merged into `dev`
 
   ## Run with Docker
+The trained model is in the repo, so a fresh clone runs without the raw data:
 ```bash
-python -m src.ml.data_prep
-python -m src.ml.train
+docker compose up -d --build
+```
+To run only the API (retraining is optional: `python -m src.ml.data_prep`, then `python -m src.ml.train`):
+```bash
 docker build -t f1-api:0.1 -f docker/Dockerfile .
 docker run -d --name f1-api -p 8000:8000 -v "${PWD}/models:/app/models" f1-api:0.1
 ```
