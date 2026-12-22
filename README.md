@@ -1,3 +1,5 @@
+[![CI](https://github.com/emasadiku1/f1-race-api/actions/workflows/ci.yml/badge.svg)](https://github.com/emasadiku1/f1-race-api/actions/workflows/ci.yml)
+
 # F1 Race-Day Prediction API 🏎️
 
 A mini production-grade ML system for the course *Software Engineering Practices in Machine Learning*.
