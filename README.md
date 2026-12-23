@@ -64,5 +64,10 @@ Then open http://localhost:8000/docs. (`${PWD}` is PowerShell syntax; on Linux/m
 python -m uvicorn src.api.main:app --reload
 ```
 
+## Monitoring
+The API and the worker write JSON logs with a `latency_ms` field (`docker compose logs api worker`).
+The API exposes Prometheus metrics at http://localhost:8000/metrics, and Prometheus runs at
+http://localhost:9090. The alert `ApiDown` fires when the API cannot be scraped for one minute.
+
 ## Author
 Ema Sadiku
