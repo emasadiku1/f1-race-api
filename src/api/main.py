@@ -7,6 +7,7 @@ Interactive docs: http://127.0.0.1:8000/docs
 
 import logging
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,17 +15,19 @@ from pathlib import Path
 import joblib
 import pika
 import redis
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi import Path as PathParam
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from src.messaging import publish_message
 from src.ml.predict import UnknownConstructorError
 from src.ml.predict import predict_podium as run_model
+from src.observability import LATENCY, MODEL_LOADED, REQUESTS, setup_logging
 from src.store import get_cached_prediction, get_redis, load_job, save_job
 
 logger = logging.getLogger("f1-api")
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+setup_logging()
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/podium_model.joblib"))
 
@@ -49,6 +52,40 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def observe_requests(request: Request, call_next):
+    """Time every request, then record it in the metrics and the log."""
+    start = time.perf_counter()
+    status = 500  # stays 500 if the handler raises
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        seconds = time.perf_counter() - start
+        route = request.scope.get("route")
+        # The route template (/jobs/{job_id}) keeps the number of metric series small.
+        path = route.path if route else "unmatched"
+        if path != "/metrics":  # scrapes would drown out real traffic
+            REQUESTS.labels(request.method, path, str(status)).inc()
+            LATENCY.labels(request.method, path).observe(seconds)
+            logger.info(
+                "request",
+                extra={
+                    "method": request.method,
+                    "path": path,
+                    "status": status,
+                    "latency_ms": round(seconds * 1000, 2),
+                },
+            )
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    MODEL_LOADED.set(state["artifact"] is not None)
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 class PredictRequest(BaseModel):

@@ -1,0 +1,13 @@
+Job 1 on c1 with 4 CPUs
+{
+  "n_jobs": 1,
+  "compact": false,
+  "raw_tables_mb": 94.2,
+  "load_seconds": 2.1,
+  "train_rows": 632499,
+  "test_rows": 129918,
+  "fit_seconds": 144.3,
+  "mae_seconds": 3.248,
+  "baseline_mae_seconds": 3.219,
+  "total_seconds": 147.9
+}

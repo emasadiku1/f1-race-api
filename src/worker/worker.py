@@ -15,6 +15,7 @@ import pika
 
 from src.messaging import QUEUE_NAME, connection_params
 from src.ml.predict import UnknownConstructorError, predict_podium
+from src.observability import setup_logging
 from src.store import get_redis, save_job, set_cached_prediction
 
 logger = logging.getLogger("f1-worker")
@@ -59,6 +60,7 @@ def make_callback(artifact: dict, client):
             logger.exception("Invalid job message, dropping it")
             channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
             return
+        start = time.perf_counter()
         try:
             process_job(job, artifact, client)
         except Exception:
@@ -70,6 +72,8 @@ def make_callback(artifact: dict, client):
             channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
             return
         channel.basic_ack(delivery_tag=method.delivery_tag)  # confirm only after the result is stored
+        latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        logger.info("job processed", extra={"job_id": job["job_id"], "latency_ms": latency_ms})
 
     return on_message
 
@@ -86,7 +90,7 @@ def connect(attempts: int = 10, delay: float = 3.0) -> pika.BlockingConnection:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    setup_logging()
     if not MODEL_PATH.exists():
         logger.error("Model file not found at %s (run: python -m src.ml.train)", MODEL_PATH)
         raise SystemExit(1)
