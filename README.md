@@ -1,73 +1,142 @@
+[![CI](https://github.com/emasadiku1/f1-race-api/actions/workflows/ci.yml/badge.svg)](https://github.com/emasadiku1/f1-race-api/actions/workflows/ci.yml)
+
 # F1 Race-Day Prediction API 🏎️
 
 A mini production-grade ML system for the course *Software Engineering Practices in Machine Learning*.
 It predicts Formula 1 podium finishes and serves the predictions through a containerized,
 tested and monitored API.
 
-> Status: 🚧 work in progress
+## API
 
-## What it does
-- `POST /predict-podium`: podium probability for a driver in a race setup
-- `POST /compare-drivers`: most similar drivers
-- `GET /health`: service status
+| Endpoint | What it does |
+|---|---|
+| `POST /predict-podium` | Podium probability, answered directly |
+| `POST /jobs` | Queues a prediction (202), or answers from the Redis cache (200) |
+| `GET /jobs/{job_id}` | Job status (`queued`, `done`, `failed`) and result |
+| `GET /health` | Service status and whether the model is loaded |
+| `GET /metrics` | Prometheus metrics |
+
+Input: `constructor_id`, `grid` (1-30) and optional `qualifying_position` (defaults to `grid`).
+
+```json
+{"constructor_id": 131, "grid": 1}
+```
 
 ## Architecture
-Client → FastAPI → RabbitMQ → Worker (model) → Redis (cache)
+- Direct: client → FastAPI (model) → response
+- Queued: client → FastAPI → RabbitMQ → worker (model) → Redis; the client polls `GET /jobs/{job_id}`
+- Monitoring: Prometheus scrapes the API
 
-_(Add an architecture diagram screenshot to `docs/screenshots/` later.)_
+## Model
+Random forest on grid position, qualifying position and the constructor's previous-season podium rate.
+Trained on 2003-2020, tested on 2021 onward.
 
-## Project structure
-```
-f1-race-api/
-├── src/
-│   ├── api/        # FastAPI app
-│   ├── worker/     # RabbitMQ consumer that runs the model
-│   └── ml/         # data prep, training, inference
-├── tests/          # pytest tests
-├── data/
-│   ├── raw/        # full Kaggle files (NOT in Git)
-│   └── sample/     # small sample for tests and CI
-├── models/         # serving model (~960 KB) and metrics
-├── docker/         # Dockerfiles
-├── slurm/          # Slurm job scripts
-├── scripts/        # helper scripts
-├── docs/screenshots/  # evidence for the report
-├── .github/workflows/ # CI/CD
-└── requirements.txt
-```
+| Metric | Model | Baseline (starts in top 3) |
+|---|---|---|
+| ROC-AUC | 0.937 | 0.914 |
+| Recall | 0.931 | 0.667 |
+| Precision | 0.457 | 0.668 |
 
-## Dataset
-Formula 1 World Championship (Ergast data, Kaggle), 1950-2026.
-Download it from Kaggle and place the CSV files in `data/raw/`.
-_(https://www.kaggle.com/datasets/jtrotman/formula-1-race-data)_
+A second model (lap-time regression) is the Slurm workload, see [slurm/README.md](slurm/README.md).
+It does not beat the previous-median-lap reference and is not served by the API.
 
-
-## Git workflow
-- `main`: stable, working version
-- `dev`: integration branch
-- `feature/*`: one branch per step, merged into `dev`
-
-  ## Run with Docker
-The trained model is in the repo, so a fresh clone runs without the raw data:
+## Run with Docker Compose
+The serving model is in the repo, so a fresh clone runs without the raw data.
 ```bash
+git clone https://github.com/emasadiku1/f1-race-api.git
+cd f1-race-api
 docker compose up -d --build
+docker compose ps
+docker compose logs api worker
+docker compose down
 ```
-To run only the API (retraining is optional: `python -m src.ml.data_prep`, then `python -m src.ml.train`):
+- API docs: http://localhost:8000/docs
+- RabbitMQ UI: http://localhost:15672 (`guest` / `guest`, local use only)
+- Prometheus: http://localhost:9090 (alert `ApiDown` fires when the API cannot be scraped for one minute)
+
+## Run only the API with Docker
+`POST /jobs` needs Redis and RabbitMQ, so it returns 503 here.
 ```bash
 docker build -t f1-api:0.1 -f docker/Dockerfile .
 docker run -d --name f1-api -p 8000:8000 -v "${PWD}/models:/app/models" f1-api:0.1
 ```
-Then open http://localhost:8000/docs. (`${PWD}` is PowerShell syntax; on Linux/macOS use `$(pwd)`.)
+`${PWD}` works in PowerShell and in Linux/macOS shells.
 
-## Run locally without Docker
+## Run locally
+Python 3.12 or 3.13.
 ```bash
+python -m venv .venv
+.\.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r requirements-api.txt   # pinned runtime versions, needed to load the model
+pip install -r requirements.txt       # adds test and lint tools
 python -m uvicorn src.api.main:app --reload
 ```
+For the queued endpoints, also start Redis and RabbitMQ, then the worker in a second terminal:
+```bash
+docker run -d --name f1-redis -p 6379:6379 redis:7-alpine
+docker run -d --name f1-rabbit -p 5672:5672 rabbitmq:3-management
+python -m src.worker.worker
+```
 
-## Monitoring
-The API and the worker write JSON logs with a `latency_ms` field (`docker compose logs api worker`).
-The API exposes Prometheus metrics at http://localhost:8000/metrics, and Prometheus runs at
-http://localhost:9090. The alert `ApiDown` fires when the API cannot be scraped for one minute.
+## Tests and lint
+```bash
+pytest
+pytest --cov=src --cov-report=term-missing
+ruff check src tests
+ruff format --check src tests
+```
+On a clean clone, 68 tests pass and 2 are skipped (they need `data/processed/`).
+
+## Retrain (optional)
+Download the [Kaggle dataset](https://www.kaggle.com/datasets/jtrotman/formula-1-race-data)
+(Ergast data, 1950-2026) into `data/raw/`, then:
+```bash
+python -m src.ml.data_prep
+python -m src.ml.train
+```
+After retraining, clear cached predictions: `docker compose exec redis redis-cli flushall`
+(this deletes job records too).
+
+## Course blocks
+
+| Block | Topic | Where |
+|---|---|---|
+| 2 | Git workflow | branches, pull requests |
+| 3-4 | REST, JSON, FastAPI | `src/api/` |
+| 5 | Docker | `docker/`, `.dockerignore` |
+| 6 | Docker Compose | `docker-compose.yml` |
+| 7 | RabbitMQ, Redis | `src/worker/`, `src/messaging.py`, `src/store.py` |
+| 9 | GitHub Actions | `.github/workflows/ci.yml` |
+| 10 | Monitoring, logging, alerting | `src/observability.py`, `monitoring/` |
+| 11 | Testing | `tests/` |
+| 13-14 | Slurm, performance | `slurm/`, `src/ml/lap_time_train.py` |
+
+## Project structure
+```
+src/api/            FastAPI app
+src/worker/         RabbitMQ consumer that runs the model
+src/ml/             data prep, training, inference
+tests/              pytest tests
+data/raw/           Kaggle files (not in Git)
+data/sample/        small committed sample
+models/             serving model and metrics
+docker/             Dockerfile
+monitoring/         Prometheus config and alert rule
+slurm/              job scripts and results
+docs/screenshots/   evidence for the report
+.github/workflows/  CI
+```
+
+## Git workflow
+- `main`: stable, working version
+- `dev`: integration branch
+- `feature/*`: one branch per step, merged into `dev` through a pull request
+
+## Limitations
+- Demonstration model: no weather, tyre, driver-form or reliability data.
+- CI builds and tests only; there is no automated deployment or retraining.
+- The alert shows in Prometheus only (no Alertmanager, so no notifications).
+- No authentication on the API.
 
 ## Author
 Ema Sadiku
