@@ -13,6 +13,7 @@ pydantic
 # Services
 redis
 pika
+prometheus-client
 
 # Quality
 pytest

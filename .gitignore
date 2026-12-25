@@ -15,10 +15,13 @@ htmlcov/
 # Data (large raw files stay out of Git; keep a small sample in data/sample/)
 data/raw/*
 !data/raw/.gitkeep
+data/processed/
 
-# Trained models (rebuilt by the training script / Slurm job)
+# Trained models stay out of Git, except the small serving model so a fresh clone runs
 models/*
 !models/.gitkeep
+!models/metrics.json
+!models/podium_model.joblib
 
 # Slurm logs
 *.log

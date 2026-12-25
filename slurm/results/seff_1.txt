@@ -1,0 +1,17 @@
+Job ID: 1
+Cluster: linux
+User/Group: root/root
+State: COMPLETED (exit code 0)
+Nodes: 1
+Cores per node: 4
+CPU Utilized: 00:02:32
+CPU Efficiency: 25.00% of 00:10:08 core-walltime
+Job Wall-clock time: 00:02:32
+Memory Utilized: 445.11 MB
+Memory Efficiency: 10.87% of 4.00 GB (4.00 GB/node)
+
+JobID           JobName        NodeList  AllocCPUS     ReqMem     MaxRSS    Elapsed   TotalCPU      State 
+------------ ---------- --------------- ---------- ---------- ---------- ---------- ---------- ---------- 
+1            lap_basel+              c1          4         4G              00:02:32  02:32.074  COMPLETED 
+1.batch           batch              c1          4                13320K   00:02:32  00:00.039  COMPLETED 
+1.0              python              c1          4               455792K   00:02:31  02:32.035  COMPLETED 
