@@ -1,4 +1,5 @@
 #!/bin/bash
+# Reference: https://github.com/giovtorres/slurm-docker-cluster
 # One-time setup inside slurmctld. /data is shared with the compute nodes,
 # so a virtual environment created here is visible to every job.
 set -euo pipefail

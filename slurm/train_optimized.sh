@@ -1,4 +1,5 @@
 #!/bin/bash
+# Reference: https://github.com/giovtorres/slurm-docker-cluster
 #SBATCH --job-name=lap_optimized
 #SBATCH --partition=cpu
 #SBATCH --chdir=/data/f1
