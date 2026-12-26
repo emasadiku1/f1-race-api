@@ -1,5 +1,5 @@
 #!/bin/bash
-# What does the course's Slurm container actually offer? Run inside slurmctld.
+# Reference: https://github.com/giovtorres/slurm-docker-cluster
 
 section() { printf '\n=== %s ===\n' "$1"; }
 
