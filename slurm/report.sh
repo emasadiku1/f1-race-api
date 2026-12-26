@@ -1,4 +1,5 @@
 #!/bin/bash
+# Reference: https://github.com/giovtorres/slurm-docker-cluster
 # Efficiency report for one finished job. Usage: bash slurm/report.sh <jobid>
 set -euo pipefail
 cd /data/f1
