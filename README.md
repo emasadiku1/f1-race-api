@@ -85,7 +85,18 @@ pytest --cov=src --cov-report=term-missing
 ruff check src tests
 ruff format --check src tests
 ```
-On a clean clone, 68 tests pass and 2 are skipped (they need `data/processed/`).
+On a clean clone, 68 tests pass and 4 are skipped: 2 need `data/processed/` and 2 are integration tests.
+
+The integration test runs API → RabbitMQ → worker → Redis with real services. Stop the Compose stack
+first, then in PowerShell (CI runs the same test):
+```powershell
+docker run -d --name f1-redis -p 6379:6379 redis:7-alpine
+docker run -d --name f1-rabbit -p 5672:5672 rabbitmq:3-management
+$env:RUN_INTEGRATION = "1"
+pytest tests/test_integration.py -v
+Remove-Item Env:RUN_INTEGRATION
+docker rm -f f1-redis f1-rabbit
+```
 
 ## Retrain (optional)
 Download the [Kaggle dataset](https://www.kaggle.com/datasets/jtrotman/formula-1-race-data)
