@@ -85,7 +85,7 @@ pytest --cov=src --cov-report=term-missing
 ruff check src tests
 ruff format --check src tests
 ```
-On a clean clone, 77 tests pass and 4 are skipped: 2 need `data/processed/` and 2 are integration tests.
+On a clean clone, 79 tests pass and 4 are skipped: 2 need `data/processed/` and 2 are integration tests.
 
 The integration test runs API → RabbitMQ → worker → Redis with real services. Stop the Compose stack
 first, then in PowerShell (CI runs the same test):
