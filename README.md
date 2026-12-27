@@ -85,7 +85,7 @@ pytest --cov=src --cov-report=term-missing
 ruff check src tests
 ruff format --check src tests
 ```
-On a clean clone, 68 tests pass and 4 are skipped: 2 need `data/processed/` and 2 are integration tests.
+On a clean clone, 79 tests pass and 4 are skipped: 2 need `data/processed/` and 2 are integration tests.
 
 The integration test runs API → RabbitMQ → worker → Redis with real services. Stop the Compose stack
 first, then in PowerShell (CI runs the same test):
@@ -108,6 +108,15 @@ python -m src.ml.train
 After retraining, clear cached predictions: `docker compose exec redis redis-cli flushall`
 (this deletes job records too).
 
+## Drift check
+Compares the model inputs between the training years (2003-2020) and the newer years (2021 on)
+with the Population Stability Index (PSI). Needs `data/processed/` (see Retrain).
+```bash
+python -m src.ml.drift
+```
+It logs a warning for a feature with PSI of 0.1 or more and writes `docs/drift_report.json`.
+It is run by hand, not on a schedule.
+
 ## Course blocks
 
 | Block | Topic | Where |
@@ -118,7 +127,7 @@ After retraining, clear cached predictions: `docker compose exec redis redis-cli
 | 6 | Docker Compose | `docker-compose.yml` |
 | 7 | RabbitMQ, Redis | `src/worker/`, `src/messaging.py`, `src/store.py` |
 | 9 | GitHub Actions | `.github/workflows/ci.yml` |
-| 10 | Monitoring, logging, alerting | `src/observability.py`, `monitoring/` |
+| 10 | Monitoring, logging, alerting, drift | `src/observability.py`, `monitoring/`, `src/ml/drift.py` |
 | 11 | Testing | `tests/` |
 | 13-14 | Slurm, performance | `slurm/`, `src/ml/lap_time_train.py` |
 
