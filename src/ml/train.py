@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 RANDOM_STATE = 42
 
+# Random forests: L. Breiman, Machine Learning 45 (2001). https://doi.org/10.1023/A:1010933404324
+
 
 def train_model(train_df: pd.DataFrame, n_estimators: int = 200, n_jobs: int = -1) -> RandomForestClassifier:
     model = RandomForestClassifier(

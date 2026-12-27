@@ -48,7 +48,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="F1 Race-Day Prediction API",
-    description="Predicts whether a driver finishes on the podium (top 3).",
+    description=(
+        "Predicts whether a driver finishes on the podium (top 3). "
+        "podium_probability is an uncalibrated model score, not a true probability."
+    ),
     version="0.1.0",
     lifespan=lifespan,
 )
