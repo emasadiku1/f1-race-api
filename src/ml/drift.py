@@ -26,10 +26,19 @@ def psi(reference: pd.Series, current: pd.Series, bins: int = 10) -> float:
     reference, current = reference.dropna(), current.dropna()
     if reference.empty or current.empty:
         raise ValueError("PSI needs at least one value on both sides")
-    inner = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1))[1:-1])
-    edges = np.concatenate(([-np.inf], inner, [np.inf]))
-    expected = np.clip(np.histogram(reference, edges)[0] / len(reference), EPSILON, None)
-    actual = np.clip(np.histogram(current, edges)[0] / len(current), EPSILON, None)
+    if reference.nunique() < bins:
+        # Too few distinct values for quantile bins (a constant column would always give 0),
+        # so compare the share of each value instead.
+        values = np.union1d(reference, current)
+        expected = np.array([(reference == v).mean() for v in values])
+        actual = np.array([(current == v).mean() for v in values])
+    else:
+        inner = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1))[1:-1])
+        edges = np.concatenate(([-np.inf], inner, [np.inf]))
+        expected = np.histogram(reference, edges)[0] / len(reference)
+        actual = np.histogram(current, edges)[0] / len(current)
+    expected = np.clip(expected, EPSILON, None)
+    actual = np.clip(actual, EPSILON, None)
     return float(np.sum((actual - expected) * np.log(actual / expected)))
 
 
@@ -67,7 +76,11 @@ def main(argv: list[str] | None = None) -> int:
             logger.error("Missing %s (run: python -m src.ml.data_prep)", path)
             return 1
 
-    report = check_drift(pd.read_csv(args.reference), pd.read_csv(args.current))
+    try:
+        report = check_drift(pd.read_csv(args.reference), pd.read_csv(args.current))
+    except (ValueError, KeyError) as exc:  # empty file, empty or missing column
+        logger.error("Cannot check drift: %s", exc)
+        return 1
     for feature, row in report.items():
         level = logging.INFO if row["status"] == "stable" else logging.WARNING
         logger.log(

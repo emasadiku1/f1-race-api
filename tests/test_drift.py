@@ -34,6 +34,18 @@ def test_empty_input_is_rejected():
         psi(pd.Series(dtype=float), pd.Series([1.0]))
 
 
+def test_shift_from_a_constant_column_is_flagged():
+    assert psi(pd.Series([0.0] * 20), pd.Series([0.5] * 20)) > 0.25
+
+
+def test_main_reports_empty_data(tmp_path):
+    table().to_csv(tmp_path / "data.csv", index=False)
+    table().head(0).to_csv(tmp_path / "empty.csv", index=False)
+    args = ["--reference", str(tmp_path / "data.csv"), "--current", str(tmp_path / "empty.csv")]
+
+    assert main(args) == 1
+
+
 def test_main_writes_report(tmp_path):
     table().to_csv(tmp_path / "data.csv", index=False)
     out = tmp_path / "out" / "report.json"
