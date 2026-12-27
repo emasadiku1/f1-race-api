@@ -4,6 +4,8 @@ below 0.1 stable, 0.1 to 0.25 moderate shift, above 0.25 significant shift.
     python -m src.ml.drift
 """
 
+# Reference for the PSI thresholds:
+# https://www.risk.net/journal-of-risk-model-validation/7725371/statistical-properties-of-the-population-stability-index
 import argparse
 import json
 import logging

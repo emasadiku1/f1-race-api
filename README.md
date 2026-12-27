@@ -31,11 +31,16 @@ Input: `constructor_id`, `grid` (1-30) and optional `qualifying_position` (defau
 Random forest on grid position, qualifying position and the constructor's previous-season podium rate.
 Trained on 2003-2020, tested on 2021 onward.
 
-| Metric | Model | Baseline (starts in top 3) |
-|---|---|---|
-| ROC-AUC | 0.937 | 0.914 |
-| Recall | 0.931 | 0.667 |
-| Precision | 0.457 | 0.668 |
+| Metric | Model | Top-3 grid rule | Grid ranking |
+|---|---|---|---|
+| ROC-AUC | 0.937 | 0.804 | 0.914 |
+| Accuracy | 0.823 | 0.900 | n/a |
+| Precision | 0.457 | 0.668 | n/a |
+| Recall | 0.931 | 0.667 | n/a |
+| F1 | 0.613 | 0.667 | n/a |
+
+The model ranks drivers better and finds far more podiums, but the simple rule has higher accuracy
+and F1. `podium_probability` is an uncalibrated score: class weighting inflates it.
 
 A second model (lap-time regression) is the Slurm workload, see [slurm/README.md](slurm/README.md).
 It does not beat the previous-median-lap reference and is not served by the API.
@@ -153,6 +158,10 @@ docs/screenshots/   evidence for the report
 - `feature/*`: one branch per step, merged into `dev` through a pull request
 
 ## Limitations
+- Features were chosen after comparing results on the test set, so test scores are probably optimistic.
+- The score is not calibrated.
+- CI checks `models/metrics.json`, not the committed model.
+- A job whose processing raises an error (for example a Redis failure) is dropped, not retried.
 - Demonstration model: no weather, tyre, driver-form or reliability data.
 - CI builds and tests only; there is no automated deployment or retraining.
 - The alert shows in Prometheus only (no Alertmanager, so no notifications).

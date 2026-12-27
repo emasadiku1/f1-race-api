@@ -8,6 +8,8 @@ from prometheus_client import Counter, Gauge, Histogram
 # Extra fields that are copied into the JSON line when a log call passes them.
 EXTRA_FIELDS = ("method", "path", "status", "latency_ms", "job_id")
 
+# Request rate, errors and duration follow the RED method. Reference:
+# https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/
 REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "path", "status"])
 LATENCY = Histogram("http_request_duration_seconds", "HTTP request latency", ["method", "path"])
 MODEL_LOADED = Gauge("model_loaded", "1 if the API has a model loaded, else 0")
