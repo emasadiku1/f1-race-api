@@ -1,0 +1,20 @@
+{
+  "grid": {
+    "psi": 0.034,
+    "status": "stable",
+    "reference_mean": 11.127,
+    "current_mean": 10.526
+  },
+  "qpos": {
+    "psi": 0.0232,
+    "status": "stable",
+    "reference_mean": 11.137,
+    "current_mean": 10.569
+  },
+  "c_form": {
+    "psi": 0.0334,
+    "status": "stable",
+    "reference_mean": 0.137,
+    "current_mean": 0.145
+  }
+}
