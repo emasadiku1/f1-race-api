@@ -11,8 +11,10 @@ WORKDIR /app
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
 
-# Copy the application code (the trained model is mounted as a volume, not baked in)
+# Copy the application code and the serving model, so the published image runs on its own.
+# Compose still mounts ./models over it, so a retrained model needs no rebuild.
 COPY src/ ./src/
+COPY models/podium_model.joblib ./models/
 
 # Run as a non-root user
 RUN useradd --uid 10001 --create-home appuser

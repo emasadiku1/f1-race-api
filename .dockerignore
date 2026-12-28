@@ -9,7 +9,8 @@ __pycache__
 .pytest_cache
 .ruff_cache
 data
-models
+models/*
+!models/podium_model.joblib
 docs
 tests
 slurm
