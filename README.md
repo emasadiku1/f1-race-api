@@ -67,6 +67,15 @@ docker run -d --name f1-api -p 8000:8000 -v "${PWD}/models:/app/models" f1-api:0
 ```
 `${PWD}` works in PowerShell and in Linux/macOS shells.
 
+## Published image (continuous delivery)
+After a merge into `main`, and only when all checks pass, CI pushes the image to GitHub Container
+Registry, tagged `latest` and with the commit SHA. The model is inside the image.
+```bash
+docker pull ghcr.io/emasadiku1/f1-race-api:latest
+docker run -d --name f1-ghcr -p 8000:8000 ghcr.io/emasadiku1/f1-race-api:latest
+```
+This delivers the image; it does not deploy it to a server.
+
 ## Run locally
 Python 3.12 or 3.13.
 ```bash
@@ -163,7 +172,7 @@ docs/screenshots/   evidence for the report
 - CI checks `models/metrics.json`, not the committed model.
 - A job whose processing raises an error (for example a Redis failure) is dropped, not retried.
 - Demonstration model: no weather, tyre, driver-form or reliability data.
-- CI builds and tests only; there is no automated deployment or retraining.
+- CI publishes an image, but there is no automated deployment or retraining.
 - The alert shows in Prometheus only (no Alertmanager, so no notifications).
 - No authentication on the API.
 
